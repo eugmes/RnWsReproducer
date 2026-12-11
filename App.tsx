@@ -5,7 +5,7 @@
  * @format
  */
 
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import {
   Pressable,
   StatusBar,
@@ -20,19 +20,49 @@ const MESSAGE_DELAY_MS = 1_000;
 
 type ConnectionStatus = 'Connecting' | 'Connected' | 'Disconnected' | 'Error';
 
+function closeSocket(socket: WebSocket) {
+  // Android may complete the handshake after close() during Connecting.
+  socket.onopen = () => socket.close();
+  socket.onerror = null;
+  socket.onclose = null;
+  socket.onmessage = null;
+  socket.close();
+}
+
 function App() {
   const isDarkMode = useColorScheme() === 'dark';
   const [pressCount, setPressCount] = useState(0);
   const [connectionStatus, setConnectionStatus] =
-    useState<ConnectionStatus>('Connecting');
+    useState<ConnectionStatus>('Disconnected');
+  const socketRef = useRef<WebSocket | null>(null);
+  const isConnectingOrConnected =
+    connectionStatus === 'Connecting' || connectionStatus === 'Connected';
 
   useEffect(() => {
+    return () => {
+      if (socketRef.current) {
+        closeSocket(socketRef.current);
+        socketRef.current = null;
+      }
+    };
+  }, []);
+
+  function toggleConnection() {
+    if (socketRef.current) {
+      closeSocket(socketRef.current);
+      socketRef.current = null;
+      setConnectionStatus('Disconnected');
+      return;
+    }
+
     setConnectionStatus('Connecting');
     const socket = new WebSocket(WEB_SOCKET_URL);
+    socketRef.current = socket;
 
     socket.onopen = () => setConnectionStatus('Connected');
     socket.onerror = () => setConnectionStatus('Error');
     socket.onclose = () => {
+      socketRef.current = null;
       setConnectionStatus(status =>
         status === 'Error' ? status : 'Disconnected',
       );
@@ -43,15 +73,7 @@ function App() {
         // Intentionally block the JavaScript thread to reproduce the delay.
       }
     };
-
-    return () => {
-      socket.onopen = null;
-      socket.onerror = null;
-      socket.onclose = null;
-      socket.onmessage = null;
-      socket.close();
-    };
-  }, []);
+  }
 
   return (
     <SafeAreaProvider>
@@ -75,6 +97,18 @@ function App() {
         >
           Press count: {pressCount}
         </Text>
+        <Pressable
+          accessibilityRole="button"
+          onPress={toggleConnection}
+          style={({ pressed }) => [
+            styles.button,
+            pressed && styles.buttonPressed,
+          ]}
+        >
+          <Text style={styles.buttonLabel}>
+            {isConnectingOrConnected ? 'Disconnect' : 'Connect'}
+          </Text>
+        </Pressable>
         <Text
           accessibilityLiveRegion="polite"
           style={[styles.count, isDarkMode && styles.darkCount]}
