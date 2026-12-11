@@ -1,0 +1,11 @@
+{
+  "name": "rn-ws-reproducer-server",
+  "version": "1.0.0",
+  "private": true,
+  "scripts": {
+    "start": "node index.js"
+  },
+  "dependencies": {
+    "ws": "7.5.15"
+  }
+}
